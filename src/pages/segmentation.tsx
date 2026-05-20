@@ -28,14 +28,10 @@ import {
   Brush as BrushIcon,
   Rectangle as RectangleIcon,
   Circle as CircleIcon,
-  Threshold as ThresholdIcon,
-  Watershed as WatershedIcon,
-  Contour as ContourIcon,
   Save as SaveIcon,
   Undo as UndoIcon,
   Redo as RedoIcon,
   Upload as UploadIcon,
-  Users as UsersIcon,
   Timeline as TimelineIcon,
   Settings as SettingsIcon,
   Download as DownloadIcon,
@@ -43,6 +39,7 @@ import {
   AutoAwesome as AutoAwesomeIcon
 } from '@mui/icons-material';
 import { styled } from '@mui/material/styles';
+import AIModelDialog from '../components/AIModelDialog';
 
 const StyledCard = styled(Card)(({ theme }) => ({
   height: '100%',
@@ -91,10 +88,10 @@ const SegmentationPage = () => {
     { id: 'brush', name: 'Brush', icon: <BrushIcon /> },
     { id: 'rectangle', name: 'Rectangle', icon: <RectangleIcon /> },
     { id: 'circle', name: 'Circle', icon: <CircleIcon /> },
-    { id: 'floodfill', name: 'Flood Fill', icon: <FloodFillIcon /> },
-    { id: 'threshold', name: 'Threshold', icon: <ThresholdIcon /> },
-    { id: 'watershed', name: 'Watershed', icon: <WatershedIcon /> },
-    { id: 'contour', name: 'Active Contour', icon: <ContourIcon /> },
+    { id: 'floodfill', name: 'Flood Fill', icon: <BrushIcon /> },
+    { id: 'threshold', name: 'Threshold', icon: <BrushIcon /> },
+    { id: 'watershed', name: 'Watershed', icon: <BrushIcon /> },
+    { id: 'contour', name: 'Active Contour', icon: <BrushIcon /> },
   ];
 
   const handleToolSelect = (toolId: string) => {
@@ -153,6 +150,21 @@ const SegmentationPage = () => {
     }
   };
 
+  const exportAnnotationsAsJSON = (annotations: any[], filename: string) => {
+    // Mock export functionality
+    alert(`Exporting annotations as JSON: ${filename}`);
+  };
+
+  const exportAnnotationsAsNIFTI = (annotations: any[], filename: string) => {
+    // Mock export functionality
+    alert(`Exporting annotations as NIfTI: ${filename}`);
+  };
+
+  const exportDICOMFiles = (seriesId: number, filename: string) => {
+    // Mock export functionality
+    alert(`Exporting DICOM files: ${filename}`);
+  };
+
   return (
     <Container maxWidth="xl" sx={{ py: 2 }}>
       <AppBar position="static" sx={{ mb: 3 }}>
@@ -177,7 +189,7 @@ const SegmentationPage = () => {
                   <Tooltip key={tool.id} title={tool.name} placement="right">
                     <Button
                       variant={activeTool === tool.id ? 'contained' : 'outlined'}
-                      color={activeTool === tool.id ? 'primary' : 'default'}
+                      color={activeTool === tool.id ? 'primary' : 'secondary'}
                       onClick={() => handleToolSelect(tool.id)}
                       startIcon={tool.icon}
                       fullWidth

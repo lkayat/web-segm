@@ -27,14 +27,14 @@
     "@mui/material": "^5.14.3",
     "next": "16.2.6",
     "react": "18.2.0",
-    "react-dom": "18.2.0",
-    "socket.io-client": "^4.7.2",
     "react-dnd": "^16.0.1",
-    "react-dnd-html5-backend": "^16.0.1"
+    "react-dnd-html5-backend": "^16.0.1",
+    "react-dom": "18.2.0",
+    "socket.io-client": "^4.7.2"
   },
   "devDependencies": {
     "@types/node": "^20.11.17",
     "@types/react": "^18.2.55",
-    "typescript": "^5.3.3"
+    "typescript": "5.9.3"
   }
 }
