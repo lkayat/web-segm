@@ -10,7 +10,7 @@
     "lint": "next lint",
     "electron:dev": "WEB_SEGM_DEV_URL=http://localhost:3000 electron electron/main.js",
     "electron:dev:win": "set \"WEB_SEGM_DEV_URL=http://localhost:3000\" && electron electron/main.js",
-    "build:python": "pyinstaller --noconfirm --clean --name web-segm-sidecar --onedir --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on python/app.py",
+    "build:python": "pyinstaller --noconfirm --clean --name web-segm-sidecar --onedir --paths python --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on python/app.py",
     "dist:python": "npm run build:python && (if exist dist-python rmdir /s /q dist-python) && move dist\\web-segm-sidecar dist-python",
     "dist": "npm run build && npx electron-builder",
     "postinstall": "node scripts/patch-polyseg.js && electron-builder install-app-deps || true"
@@ -28,11 +28,11 @@
     "@cornerstonejs/core": "^1.0.0",
     "@cornerstonejs/dicom-image-loader": "^1.0.0",
     "@cornerstonejs/tools": "^1.0.0",
-    "dicom-parser": "^1.8.21",
     "@emotion/react": "^11.11.1",
     "@emotion/styled": "^11.11.0",
     "@mui/icons-material": "^5.14.3",
     "@mui/material": "^5.14.3",
+    "dicom-parser": "^1.8.21",
     "idb-keyval": "^6.2.1",
     "next": "16.2.6",
     "pako": "^2.1.0",
@@ -41,6 +41,7 @@
     "zustand": "^4.5.0"
   },
   "devDependencies": {
+    "@electron/asar": "^4.2.0",
     "@types/node": "^20.11.17",
     "@types/pako": "^2.0.3",
     "@types/react": "^18.2.55",

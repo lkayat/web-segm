@@ -8,6 +8,9 @@ const nextConfig = {
   // file:// URLs can't host trailing-slash redirects.
   trailingSlash: false,
   images: { unoptimized: true },
+  // When the renderer is served from file://, absolute paths like /_next/static/...
+  // resolve to the filesystem root instead of out/. A relative prefix fixes this.
+  assetPrefix: process.env.NODE_ENV === 'production' ? '.' : '',
   // Note: @icr/polyseg-wasm (pulled in transitively by @cornerstonejs/tools)
   // ships an ES module that statically imports a .wasm file. Bundlers reject
   // it. We patch the offending package's index.js to a stub via

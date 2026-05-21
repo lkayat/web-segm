@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Dict
 
-from .base import SegmentationModel
-from .prostate_3d import Prostate3DUNet
+from models.base import SegmentationModel
+from models.prostate_3d import Prostate3DUNet
 
 
 _REGISTRY: Dict[str, SegmentationModel] = {}

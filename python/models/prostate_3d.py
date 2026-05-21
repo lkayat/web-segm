@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .base import ModelInfo, SegmentationModel
+from models.base import ModelInfo, SegmentationModel
 
 
 class Prostate3DUNet(SegmentationModel):

@@ -23,7 +23,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from .models import registry
+from models import registry
 
 APP_VERSION = "1.1.0"
 
@@ -205,3 +205,14 @@ async def segment(
         media_type="application/gzip",
         headers={"X-Mask-Shape": ",".join(str(d) for d in mask.shape)},
     )
+
+
+if __name__ == "__main__":
+    import argparse
+    import uvicorn
+
+    parser = argparse.ArgumentParser(description="web-segm AI sidecar")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    uvicorn.run(app, host=args.host, port=args.port)
