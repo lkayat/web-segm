@@ -30,3 +30,7 @@ npm-debug.log
 # OS
 Thumbs.db
 Desktop.ini
+
+# tooling
+.claude
+tsconfig.tsbuildinfo

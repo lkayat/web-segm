@@ -1,38 +1,44 @@
 import { createTheme } from '@mui/material/styles';
 
-// Create a theme instance.
 export const theme = createTheme({
   palette: {
+    mode: 'dark',
     primary: {
-      main: '#1976d2',
+      main: '#4ea0ff',
     },
     secondary: {
-      main: '#e57373',
+      main: '#ffb74d',
     },
     background: {
-      default: '#f5f5f5',
+      default: '#0a0a0a',
+      paper: '#161616',
     },
+    text: {
+      primary: '#eaeaea',
+      secondary: '#9a9a9a',
+    },
+    divider: '#2a2a2a',
   },
   typography: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-    h1: {
-      fontSize: '2.5rem',
-      fontWeight: 500,
-    },
-    h2: {
-      fontSize: '2rem',
-      fontWeight: 500,
-    },
-    h3: {
-      fontSize: '1.75rem',
-      fontWeight: 500,
-    },
+    fontFamily: '"Inter", "Roboto", "Helvetica", "Arial", sans-serif',
+    h1: { fontSize: '2.25rem', fontWeight: 600 },
+    h2: { fontSize: '1.75rem', fontWeight: 600 },
+    h3: { fontSize: '1.4rem', fontWeight: 600 },
+    button: { fontWeight: 500 },
   },
+  shape: { borderRadius: 6 },
   components: {
     MuiButton: {
       styleOverrides: {
-        root: {
-          textTransform: 'none',
+        root: { textTransform: 'none' },
+      },
+    },
+    MuiCssBaseline: {
+      styleOverrides: {
+        body: {
+          backgroundColor: '#0a0a0a',
+          color: '#eaeaea',
+          fontFeatureSettings: '"cv11", "ss01"',
         },
       },
     },

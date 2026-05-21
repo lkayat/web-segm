@@ -1,84 +1,48 @@
-# Prostate MRI Segmentation Tool
+# CLAUDE.md
 
-## Overview
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-This is a web-based medical imaging tool designed for prostate MRI segmentation and annotation. The application provides medical professionals with tools to analyze and annotate prostate MRI exams with high precision.
+## Commands
 
-## Features
+```bash
+npm run dev      # Start dev server at http://localhost:3000
+npm run build    # Production build
+npm run lint     # ESLint via next lint
+```
 
-- **DICOM Multi-series Handling**: Support for loading and managing multiple DICOM series and sequences
-- **Annotation and Segmentation Tools**: 
-  - Brush tool
-  - Rectangle tool
-  - Circle tool
-  - Flood fill tool
-  - Threshold tool
-  - Watershed tool
-  - Active contour tool
-- **Status Tracking**: Comprehensive tracking of segmentation progress and user activities
-- **Multi-user Support**: Web-based interface with user authentication and session management
-- **AI Integration**: Pre-segmentation capabilities using AI models
-- **Real-time Collaboration**: Support for multiple users working on the same task
-- **Export Functionality**: Export annotations as JSON and NIfTI formats, and DICOM files
+No test framework is configured.
 
-## Technical Architecture
+## Status
 
-### Frontend
-- Next.js 16 with TypeScript
-- Material UI components for the interface
-- React for component-based development
-- Responsive design for various screen sizes
+This is the **segm1.1 rebuild branch**. The original `main` was a Next.js prototype with everything mocked (fake DICOM, fake AI, fake exports, fake collaboration). We're rebuilding it into a real prostate MRI annotation tool against a single-user, local-folder workflow.
 
-### DICOM Handling
-- Uses @cornerstonejs/dicom-image-loader for DICOM parsing
-- Supports multi-frame and multi-series handling
+The full implementation plan is in `C:\Users\Leonardo\.claude\plans\i-noticed-that-everything-wobbly-lecun.md` — read it before making structural changes.
 
-### AI Integration
-- Pre-segmentation using AI models
-- Integration with external repositories for prostate MRI segmentation models
-- Dialog-based model selection interface
+**Phase 0 (cleanup) — DONE:**
+- Removed `/login` page, collaborators panel, `socket.io-client`, `react-dnd`
+- Removed the three mock util files (`aiIntegration`, `dicomHandler`, `exportHandler`)
+- Removed the old `segmentation.tsx` page
+- Switched theme to dark medical-imaging palette
+- `src/types/index.ts` rewritten with the real domain types (classes, lesion metadata, etc.)
+- `src/pages/index.tsx` is now a placeholder waiting for the real folder picker (Phase 1)
 
-### Collaboration
-- Real-time user presence indicators
-- Session management
-- Activity tracking
+**Phases ahead:** see the plan file for Phases 1–7.
 
-## AI Model Integration
+## Architecture target (what we're building)
 
-The tool supports integration with various prostate MRI segmentation models. Users can select from different AI models that have been trained specifically for prostate segmentation in MRI exams. The integration includes:
+**Electron desktop app** with a **Next.js renderer** and a **Python FastAPI sidecar** (for AI inference). Packaged via `electron-builder` to NSIS (.exe) for Windows and AppImage/.deb for Linux.
 
-1. Model selection dialog with descriptions
-2. Pre-segmentation process
-3. Manual editing of AI-generated results
-4. Approval workflow for export
+- **File I/O**: browser File System Access API. The user picks a dataset folder once; the handle persists across sessions via IndexedDB.
+- **Dataset layout**: one folder per exam, many single-frame `.dcm` files grouped by `SeriesInstanceUID`. Per-dataset config at `.web-segm/config.json`.
+- **Annotation paradigm**: contour-first (polygon/spline primary, brush secondary). Stored hybrid — polygons + per-class binary mask. Exported as one binary NIfTI per class + a JSON manifest.
+- **Classes**: Prostate, PZ, TZ, CZ, Lesion1..N (configurable, per-dataset). The "M" suffix you may see in user references means **midgland** (anatomical region), not "Mask".
+- **Anatomical regions**: apex / midgland / base, defined per-series by two boundary slice indices. Used to auto-suggest lesion location.
+- **Midline**: per-slice user-drawn polyline with interpolation between sparse slices. Used to auto-split paired classes (e.g. PZ → PZ_L + PZ_R) at export.
+- **Hanging protocols**: 1-pane (T2W ax) / 2-pane (T2W ax + MRF T2 ax) / 3-pane (+ ADC). MRF detected by series description containing both "MRF" and "T2".
+- **Save model**: auto-save drafts to `.web-segm/drafts/`, explicit "Save Final" writes the binary NIfTIs + manifest.
 
-## Export Capabilities
+## Key conventions
 
-- Export annotations as JSON format for structured data
-- Export annotations as NIfTI format for medical imaging compatibility
-- Export original DICOM files for archiving
-
-## Deployment
-
-This application is designed to run on Vercel with the following requirements:
-- Node.js 18.19.1 or higher
-- Next.js 16
-- Material UI components
-- TypeScript support
-
-## Development Setup
-
-1. Clone the repository
-2. Install dependencies with `npm install`
-3. Run the development server with `npm run dev`
-4. Access the application at `http://localhost:3000`
-
-## Usage
-
-1. Login to the application
-2. Load DICOM series using the upload functionality
-3. Select annotation tools from the sidebar
-4. Annotate the MRI images
-5. Run pre-segmentation using AI models
-6. Edit AI-generated results manually
-7. Export final annotations in required formats
+- TypeScript strict mode is on (`strictNullChecks` enabled).
+- Avoid reintroducing `socket.io-client`, `react-dnd`, or the old `User`/`CollaborationSession` types — this app is intentionally single-user/local.
+- The Next.js Pages Router is used (not the App Router).
