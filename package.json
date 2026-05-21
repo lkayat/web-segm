@@ -11,8 +11,8 @@
     "electron:dev": "WEB_SEGM_DEV_URL=http://localhost:3000 electron electron/main.js",
     "electron:dev:win": "set \"WEB_SEGM_DEV_URL=http://localhost:3000\" && electron electron/main.js",
     "build:python": "pyinstaller --noconfirm --clean --name web-segm-sidecar --onedir --hidden-import uvicorn.logging --hidden-import uvicorn.loops.auto --hidden-import uvicorn.protocols.http.auto --hidden-import uvicorn.protocols.websockets.auto --hidden-import uvicorn.lifespan.on python/app.py",
-    "dist:python": "rimraf dist-python && npm run build:python && mv dist/web-segm-sidecar dist-python",
-    "dist": "npm run build && electron-builder",
+    "dist:python": "npm run build:python && (if exist dist-python rmdir /s /q dist-python) && move dist\\web-segm-sidecar dist-python",
+    "dist": "npm run build && npx electron-builder",
     "postinstall": "node scripts/patch-polyseg.js && electron-builder install-app-deps || true"
   },
   "keywords": [
