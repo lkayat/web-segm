@@ -1,40 +1,49 @@
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  status: 'online' | 'offline' | 'away';
-}
-
-export interface DICOMSeries {
-  id: number;
-  name: string;
+export interface DicomSeriesSummary {
+  seriesInstanceUid: string;
+  seriesDescription: string;
   modality: string;
-  frames: number;
-  size: string;
-  uploadedAt: string;
+  numberOfSlices: number;
+  pixelSpacing?: [number, number];
+  sliceThickness?: number;
+  orientation?: 'axial' | 'sagittal' | 'coronal' | 'oblique' | 'unknown';
+  fileNames: string[];
 }
 
-export interface Annotation {
+export interface CaseSummary {
+  folderName: string;
+  dicomFileCount: number;
+  hasDraft: boolean;
+  hasFinalExport: boolean;
+  lastModified?: string;
+}
+
+export type RegionLabel = 'apex' | 'midgland' | 'base' | 'N/A';
+export type ZoneLabel = 'PZ' | 'TZ' | 'N/A';
+export type SideLabel = 'L' | 'R' | 'midline' | 'N/A';
+export type PiRads = 1 | 2 | 3 | 4 | 5 | 'N/A';
+export type PiQual = 1 | 2 | 3 | 4 | 5 | 'N/A';
+export type T2Hypo = 1 | 2 | 3 | 4 | 'N/A';
+
+export interface LesionMetadata {
+  piRads: PiRads;
+  region: RegionLabel;
+  zone: ZoneLabel;
+  side: SideLabel;
+  notes: string;
+}
+
+export interface ExamMetadata {
+  piQual: PiQual;
+  t2Hypointensity: T2Hypo;
+  notes: string;
+}
+
+export interface ClassDefinition {
   id: string;
-  seriesId: number;
-  tool: string;
-  points: { x: number; y: number }[];
-  createdAt: string;
-  createdBy: string;
-}
-
-export interface SegmentationProgress {
-  total: number;
-  completed: number;
-  lastUpdated: string;
-  status: 'not-started' | 'in-progress' | 'completed';
-}
-
-export interface CollaborationSession {
-  id: string;
-  title: string;
-  participants: User[];
-  createdAt: string;
-  updatedAt: string;
+  name: string;
+  color: string;
+  hotkey?: string;
+  visible: boolean;
+  splitByMidline: boolean;
+  isLesion: boolean;
 }
