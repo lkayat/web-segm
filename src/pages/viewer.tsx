@@ -36,15 +36,33 @@ import {
 import { resolveInitialWL } from '../lib/wlPresets';
 import type { DatasetConfig, WLPreset } from '../lib/defaultConfig';
 import { useAnnotationStore } from '../lib/annotation/store';
+import { regionForSlice } from '../components/viewer/RegionTagger';
+import {
+  readAllDrafts,
+  writeDraft,
+  hydrateFromDrafts,
+  snapshotDrafts,
+  mostRecentDraftTimestamp,
+} from '../lib/annotation/draftIO';
+import { buildExport, writeExport } from '../lib/annotation/exportPipeline';
+import {
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogContentText,
+  DialogActions,
+  Snackbar,
+} from '@mui/material';
 
 // Cornerstone touches `window`; load the viewport on the client only.
 const Viewport = dynamic(() => import('../components/viewer/Viewport'), { ssr: false });
 const SeriesPicker = dynamic(() => import('../components/viewer/SeriesPicker'), { ssr: false });
 const AnnotationToolbar = dynamic(() => import('../components/viewer/AnnotationToolbar'), { ssr: false });
+const ClassPaletteSidebar = dynamic(() => import('../components/viewer/ClassPaletteSidebar'), { ssr: false });
 
 const SIDEBAR_WIDTH = 280;
 
-type LoadStage = 'init' | 'permission-needed' | 'parsing' | 'ready' | 'error';
+type LoadStage = 'init' | 'permission-needed' | 'parsing' | 'resume-prompt' | 'ready' | 'error';
 
 const ViewerPage: React.FC = () => {
   const router = useRouter();
@@ -56,6 +74,7 @@ const ViewerPage: React.FC = () => {
   const setDatasetInStore = useDatasetStore((s) => s.setDataset);
   const setAnnotationCase = useAnnotationStore((s) => s.setCase);
   const resetAnnotationsForNewCase = useAnnotationStore((s) => s.resetForNewCase);
+  const regionBoundaries = useAnnotationStore((s) => s.regionBoundaries);
 
   const [stage, setStage] = useState<LoadStage>('init');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -65,6 +84,10 @@ const ViewerPage: React.FC = () => {
   const [paneIndices, setPaneIndices] = useState<number[]>([0, 0, 0]);
   const [activePane, setActivePane] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [caseHandle, setCaseHandle] = useState<FileSystemDirectoryHandle | null>(null);
+  const [pendingDrafts, setPendingDrafts] = useState<{ count: number; lastSavedAt: string | null } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   // Track whether we've ever applied the default hanging protocol so we
   // don't re-apply on every config change.
@@ -82,6 +105,11 @@ const ViewerPage: React.FC = () => {
       try {
         setStage('init');
         setErrorMsg(null);
+        // Reset per-case state.
+        protocolAppliedRef.current = false;
+        setPaneAssignments([]);
+        setPaneIndices([0, 0, 0]);
+        setActivePane(0);
         let dsHandle = datasetHandle;
         let dsConfig = datasetConfig;
 
@@ -108,25 +136,21 @@ const ViewerPage: React.FC = () => {
         }
 
         setStage('parsing');
-        const caseHandle = await getCaseHandle(dsHandle, caseName);
-        const parsed = await parseCase(caseHandle);
+        const cHandle = await getCaseHandle(dsHandle, caseName);
+        setCaseHandle(cHandle);
+        const parsed = await parseCase(cHandle);
         setSeries(parsed);
-        // Phase 5 will hydrate from any existing draft. For now we reset
-        // annotation state per case so navigating between cases doesn't leak
-        // the previous case's polygons.
         resetAnnotationsForNewCase();
         setAnnotationCase(caseName);
 
-        // Apply default hanging protocol (the first one whose match count is > 0).
-        const protocol =
-          findProtocolById(dsConfig.hangingProtocols, dsConfig.defaultProtocolId) ??
-          dsConfig.hangingProtocols[0] ??
-          null;
-        if (protocol && !protocolAppliedRef.current) {
-          const assignments = applyHangingProtocol(protocol, parsed);
-          setPaneAssignments(assignments);
-          setPaneCount(Math.max(1, Math.min(3, assignments.length)) as 1 | 2 | 3);
-          protocolAppliedRef.current = true;
+        // Phase 5: check for existing drafts and prompt to resume.
+        const drafts = await readAllDrafts(cHandle);
+        if (drafts.size > 0) {
+          setPendingDrafts({ count: drafts.size, lastSavedAt: mostRecentDraftTimestamp(drafts) });
+          // Stash drafts in a ref so the user's choice can hydrate them.
+          pendingDraftsMapRef.current = drafts;
+          setStage('resume-prompt');
+          return;
         }
         setStage('ready');
       } catch (e: any) {
@@ -222,6 +246,103 @@ const ViewerPage: React.FC = () => {
   );
   const pendingWLRef = useRef<Record<string, WLPreset>>({});
   const wlTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingDraftsMapRef = useRef<Map<string, any> | null>(null);
+
+  // Apply hanging protocol once we're confirmed ready (post resume-prompt).
+  const applyDefaultProtocol = useCallback((parsed: ParsedSeries[], dsConfig: DatasetConfig) => {
+    if (protocolAppliedRef.current) return;
+    const protocol =
+      findProtocolById(dsConfig.hangingProtocols, dsConfig.defaultProtocolId) ??
+      dsConfig.hangingProtocols[0] ??
+      null;
+    if (protocol) {
+      const assignments = applyHangingProtocol(protocol, parsed);
+      setPaneAssignments(assignments);
+      setPaneCount(Math.max(1, Math.min(3, assignments.length)) as 1 | 2 | 3);
+      protocolAppliedRef.current = true;
+    }
+  }, []);
+
+  // When we hit "ready" without a resume prompt (or after the user chose), apply the protocol.
+  useEffect(() => {
+    if (stage === 'ready' && datasetConfig && series.length > 0 && !protocolAppliedRef.current) {
+      applyDefaultProtocol(series, datasetConfig);
+    }
+  }, [stage, datasetConfig, series, applyDefaultProtocol]);
+
+  const handleResumeDecision = useCallback((resume: boolean) => {
+    if (resume && pendingDraftsMapRef.current) {
+      hydrateFromDrafts(pendingDraftsMapRef.current);
+    }
+    pendingDraftsMapRef.current = null;
+    setPendingDrafts(null);
+    setStage('ready');
+  }, []);
+
+  // Auto-save drafts: debounced reaction to relevant store changes.
+  const polygonsState = useAnnotationStore((s) => s.polygons);
+  const midlinesState = useAnnotationStore((s) => s.midlines);
+  const lesionMetadataState = useAnnotationStore((s) => s.lesionMetadata);
+  const examMetadataState = useAnnotationStore((s) => s.examMetadata);
+  const regionBoundariesState = useAnnotationStore((s) => s.regionBoundaries);
+
+  const draftSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (stage !== 'ready' || !caseHandle || !caseName) return;
+    if (series.length === 0) return;
+    if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    draftSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const uids = series.map((s) => s.seriesInstanceUid);
+        const drafts = snapshotDrafts(caseName, uids);
+        // Only write drafts for series that have at least one polygon/midline.
+        for (const d of drafts) {
+          const hasPolys = Object.keys(d.polygons).length > 0;
+          const hasMidlines = Object.keys(d.midlines).length > 0;
+          const hasRegion = d.regionBoundaries && (d.regionBoundaries.apexMidEnd != null || d.regionBoundaries.midBaseEnd != null);
+          if (hasPolys || hasMidlines || hasRegion) {
+            await writeDraft(caseHandle, d);
+          }
+        }
+      } catch (e) {
+        console.warn('Auto-save failed', e);
+      }
+    }, 1500);
+    return () => {
+      if (draftSaveTimerRef.current) clearTimeout(draftSaveTimerRef.current);
+    };
+  }, [stage, caseHandle, caseName, series, polygonsState, midlinesState, lesionMetadataState, examMetadataState, regionBoundariesState]);
+
+  const handleSaveFinal = useCallback(async () => {
+    if (!caseHandle || !caseName || !datasetConfig) return;
+    setSaving(true);
+    try {
+      let exported = 0;
+      for (const s of series) {
+        const polys = polygonsState[s.seriesInstanceUid];
+        const midlines = midlinesState[s.seriesInstanceUid];
+        const hasAnything = (polys && Object.keys(polys).length > 0) || (midlines && Object.keys(midlines).length > 0);
+        if (!hasAnything) continue;
+        const result = buildExport(caseName, {
+          series: s,
+          classes: datasetConfig.classes,
+          polygonsBySlice: polys ?? {},
+          midlinesBySlice: midlines ?? {},
+          lesionMetadata: lesionMetadataState,
+          examMetadata: examMetadataState,
+          regionBoundaries: regionBoundariesState[s.seriesInstanceUid] ?? null,
+        });
+        await writeExport(caseHandle, result);
+        exported += result.masks.length;
+      }
+      setToast(exported > 0 ? `Saved ${exported} mask file(s) + manifest.` : 'Nothing to export yet.');
+    } catch (e: any) {
+      console.error(e);
+      setToast(`Save failed: ${e?.message ?? e}`);
+    } finally {
+      setSaving(false);
+    }
+  }, [caseHandle, caseName, datasetConfig, series, polygonsState, midlinesState, lesionMetadataState, examMetadataState, regionBoundariesState]);
 
   // Bootstrap the cornerstone tool group once the page is ready.
   useEffect(() => {
@@ -240,6 +361,17 @@ const ViewerPage: React.FC = () => {
       Array.from({ length: paneCount }, (_, i) => paneAssignments[i]?.series?.seriesInstanceUid ?? null),
     [paneCount, paneAssignments]
   );
+
+  if (stage === 'resume-prompt') {
+    return (
+      <ResumeDialog
+        open
+        count={pendingDrafts?.count ?? 0}
+        lastSavedAt={pendingDrafts?.lastSavedAt ?? null}
+        onChoose={handleResumeDecision}
+      />
+    );
+  }
 
   if (stage === 'init' || stage === 'parsing') {
     return (
@@ -314,10 +446,16 @@ const ViewerPage: React.FC = () => {
             onClick={() => handleLayoutChange(3)}
           >3‑pane</Button>
         </ButtonGroup>
-        <Tooltip title="Save (Phase 5)">
+        <Tooltip title="Export per-class NIfTI masks + manifest">
           <span>
-            <Button size="small" variant="contained" startIcon={<SaveIcon />} disabled>
-              Save
+            <Button
+              size="small"
+              variant="contained"
+              startIcon={<SaveIcon />}
+              onClick={handleSaveFinal}
+              disabled={saving}
+            >
+              {saving ? 'Saving…' : 'Save'}
             </Button>
           </span>
         </Tooltip>
@@ -383,6 +521,15 @@ const ViewerPage: React.FC = () => {
                   initialWL={wl}
                   currentIndex={paneIndices[i] ?? 0}
                   label={s ? `${assignment?.label ?? s.seriesDescription}` : 'No series'}
+                  regionLabel={
+                    s
+                      ? (() => {
+                          const b = regionBoundaries[s.seriesInstanceUid];
+                          const r = regionForSlice(paneIndices[i] ?? 0, b?.apexMidEnd ?? null, b?.midBaseEnd ?? null);
+                          return r === 'N/A' ? null : `slice ${(paneIndices[i] ?? 0) + 1} · ${r}`;
+                        })()
+                      : null
+                  }
                   classes={datasetConfig?.classes}
                   onIndexChanged={(idx) => handlePaneIndexChanged(i, idx)}
                   onWLChanged={(w) => handlePaneWLChanged(i, w)}
@@ -391,10 +538,60 @@ const ViewerPage: React.FC = () => {
             );
           })}
         </Box>
+
+        {/* Right sidebar — class palette + region tagger + lesion/exam metadata */}
+        {datasetConfig && (
+          <Box
+            sx={{
+              width: 320,
+              flexShrink: 0,
+              borderLeft: 1,
+              borderColor: 'divider',
+              backgroundColor: 'background.paper',
+            }}
+          >
+            <ClassPaletteSidebar
+              classes={datasetConfig.classes}
+              seriesInstanceUid={paneAssignments[activePane]?.series?.seriesInstanceUid ?? null}
+              sliceCount={paneAssignments[activePane]?.series?.instances.length ?? 0}
+              currentSliceIndex={paneIndices[activePane] ?? 0}
+            />
+          </Box>
+        )}
       </Box>
+
+      <Snackbar
+        open={!!toast}
+        autoHideDuration={4000}
+        onClose={() => setToast(null)}
+        message={toast ?? ''}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
     </Box>
   );
 };
+
+const ResumeDialog: React.FC<{
+  open: boolean;
+  count: number;
+  lastSavedAt: string | null;
+  onChoose: (resume: boolean) => void;
+}> = ({ open, count, lastSavedAt, onChoose }) => (
+  <Dialog open={open}>
+    <DialogTitle>Resume previous work?</DialogTitle>
+    <DialogContent>
+      <DialogContentText>
+        Found {count} draft{count === 1 ? '' : 's'} for this case
+        {lastSavedAt ? ` (last edited ${new Date(lastSavedAt).toLocaleString()})` : ''}. Resume where
+        you left off, or start fresh?
+      </DialogContentText>
+    </DialogContent>
+    <DialogActions>
+      <Button onClick={() => onChoose(false)} color="warning">Discard &amp; start fresh</Button>
+      <Button onClick={() => onChoose(true)} variant="contained">Resume</Button>
+    </DialogActions>
+  </Dialog>
+);
 
 const FullScreenCenter: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Box sx={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>{children}</Box>

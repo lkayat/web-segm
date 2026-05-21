@@ -30,12 +30,14 @@
     "@mui/material": "^5.14.3",
     "idb-keyval": "^6.2.1",
     "next": "16.2.6",
+    "pako": "^2.1.0",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "zustand": "^4.5.0"
   },
   "devDependencies": {
     "@types/node": "^20.11.17",
+    "@types/pako": "^2.0.3",
     "@types/react": "^18.2.55",
     "typescript": "5.9.3"
   }

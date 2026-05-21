@@ -17,6 +17,7 @@ export interface ViewportProps {
   onIndexChanged?: (index: number) => void;
   onWLChanged?: (wl: WLPreset) => void;
   label?: string;
+  regionLabel?: string | null;
   classes?: ClassDefinition[];
 }
 
@@ -30,6 +31,7 @@ const Viewport: React.FC<ViewportProps> = ({
   onIndexChanged,
   onWLChanged,
   label,
+  regionLabel,
   classes,
 }) => {
   const elRef = useRef<HTMLDivElement | null>(null);
@@ -209,9 +211,13 @@ const Viewport: React.FC<ViewportProps> = ({
           fontSize: 12,
           pointerEvents: 'none',
           textShadow: '0 0 4px #000',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0.25,
         }}
       >
-        {label ?? series?.seriesDescription ?? '—'}
+        <span>{label ?? series?.seriesDescription ?? '—'}</span>
+        {regionLabel && <span style={{ color: '#9ccc65' }}>{regionLabel}</span>}
       </Box>
       {/* Bottom-right slice indicator */}
       {series && (
