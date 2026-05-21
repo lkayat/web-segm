@@ -1,0 +1,46 @@
+appId: app.web-segm
+productName: web-segm
+copyright: web-segm contributors
+
+directories:
+  output: dist
+  buildResources: build
+
+files:
+  - electron/**/*
+  - out/**/*
+  - package.json
+  - "!**/*.map"
+
+# The Python sidecar binary is built separately via PyInstaller; we pull it
+# in here as an extra resource so it sits at process.resourcesPath/python-sidecar
+# inside the installed app. See README.md for the build pipeline.
+extraResources:
+  - from: dist-python
+    to: python-sidecar
+    filter:
+      - "**/*"
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/uninstallerSidebar.bmp
+
+linux:
+  category: Science
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+  artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+
+asar: true

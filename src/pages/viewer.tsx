@@ -45,6 +45,7 @@ import {
   mostRecentDraftTimestamp,
 } from '../lib/annotation/draftIO';
 import { buildExport, writeExport } from '../lib/annotation/exportPipeline';
+import { runPreSegmentation } from '../lib/ai';
 import {
   Dialog,
   DialogTitle,
@@ -59,6 +60,7 @@ const Viewport = dynamic(() => import('../components/viewer/Viewport'), { ssr: f
 const SeriesPicker = dynamic(() => import('../components/viewer/SeriesPicker'), { ssr: false });
 const AnnotationToolbar = dynamic(() => import('../components/viewer/AnnotationToolbar'), { ssr: false });
 const ClassPaletteSidebar = dynamic(() => import('../components/viewer/ClassPaletteSidebar'), { ssr: false });
+const AIModelDialog = dynamic(() => import('../components/viewer/AIModelDialog'), { ssr: false });
 
 const SIDEBAR_WIDTH = 280;
 
@@ -88,6 +90,8 @@ const ViewerPage: React.FC = () => {
   const [pendingDrafts, setPendingDrafts] = useState<{ count: number; lastSavedAt: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [aiDialogOpen, setAiDialogOpen] = useState(false);
+  const [aiRunning, setAiRunning] = useState(false);
 
   // Track whether we've ever applied the default hanging protocol so we
   // don't re-apply on every config change.
@@ -344,6 +348,30 @@ const ViewerPage: React.FC = () => {
     }
   }, [caseHandle, caseName, datasetConfig, series, polygonsState, midlinesState, lesionMetadataState, examMetadataState, regionBoundariesState]);
 
+  const handleRunAI = useCallback(async (modelId: string) => {
+    setAiDialogOpen(false);
+    const activeSeries = paneAssignments[activePane]?.series;
+    if (!activeSeries || !caseHandle) return;
+    setAiRunning(true);
+    try {
+      const maskBytes = await runPreSegmentation(activeSeries, modelId);
+      // Drop the raw mask into the case folder so the user can inspect it.
+      // Real integration (decoding the NIfTI and feeding it into the active
+      // class) will follow once the model returns real segmentations.
+      const fileName = `${activeSeries.seriesDescription.replace(/\s+/g, '_')}_${modelId}.nii.gz`;
+      const fh = await caseHandle.getFileHandle(fileName, { create: true });
+      const w = await fh.createWritable();
+      await w.write(new Blob([maskBytes as BlobPart]));
+      await w.close();
+      setToast(`AI mask saved: ${fileName}`);
+    } catch (e: any) {
+      console.error(e);
+      setToast(`AI failed: ${e?.message ?? e}`);
+    } finally {
+      setAiRunning(false);
+    }
+  }, [paneAssignments, activePane, caseHandle]);
+
   // Bootstrap the cornerstone tool group once the page is ready.
   useEffect(() => {
     if (stage !== 'ready') return;
@@ -446,6 +474,18 @@ const ViewerPage: React.FC = () => {
             onClick={() => handleLayoutChange(3)}
           >3‑pane</Button>
         </ButtonGroup>
+        <Tooltip title="Run AI pre-segmentation on the active pane's series">
+          <span>
+            <Button
+              size="small"
+              variant="outlined"
+              onClick={() => setAiDialogOpen(true)}
+              disabled={aiRunning || !paneAssignments[activePane]?.series}
+            >
+              {aiRunning ? 'AI…' : 'AI Pre-seg'}
+            </Button>
+          </span>
+        </Tooltip>
         <Tooltip title="Export per-class NIfTI masks + manifest">
           <span>
             <Button
@@ -566,6 +606,12 @@ const ViewerPage: React.FC = () => {
         onClose={() => setToast(null)}
         message={toast ?? ''}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      />
+
+      <AIModelDialog
+        open={aiDialogOpen}
+        onClose={() => setAiDialogOpen(false)}
+        onRun={handleRunAI}
       />
     </Box>
   );

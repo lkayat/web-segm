@@ -1,0 +1,10 @@
+fastapi==0.115.4
+uvicorn[standard]==0.32.0
+pydantic==2.9.2
+numpy>=1.26,<3
+nibabel==5.2.1
+pydicom==2.4.4
+python-multipart==0.0.12
+# Optional, used by real prostate segmentation models. Comment out if you
+# only want the placeholder to run, to keep the install lightweight.
+# torch>=2.2
